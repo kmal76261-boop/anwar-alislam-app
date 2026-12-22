@@ -84,10 +84,13 @@ function load(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)|
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render();queueCloudSave()}
 // إعدادات Firebase: ضع بيانات مشروعك هنا بعد إنشائه من Firebase Console.
 const firebaseConfig = {
-  apiKey: "ضع_API_KEY_هنا",
-  authDomain: "ضع_PROJECT_ID.firebaseapp.com",
-  projectId: "ضع_PROJECT_ID_هنا",
-  appId: "ضع_APP_ID_هنا"
+  apiKey: "AIzaSyAn6NYa79bo64hLPFbI35tRDHB6tAdCf54",
+  authDomain: "anwar-alislam.firebaseapp.com",
+  projectId: "anwar-alislam",
+  storageBucket: "anwar-alislam.firebasestorage.app",
+  messagingSenderId: "585780471704",
+  appId: "1:585780471704:web:1c313691beb769bdfd2ded",
+  measurementId: "G-1SF3RCL6Q2"
 };
 let cloudReady=false, cloudUser=null, cloudUnsubscribe=null, cloudWriteTimer=null, applyingCloud=false;
 function setCloudStatus(s){const e=document.getElementById('cloudStatus');if(e)e.textContent=s}
