@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>أنوار الإسلام</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Almarai:wght@400;700&family=Tajawal:wght@400;700&family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--green:#174d3b;--green2:#237454;--bg:#f3f6f4;--card:#fff;--line:#dce5df;--text:#17251e;--muted:#68766e;--red:#b42318}
 *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
@@ -39,7 +40,7 @@ button.primary{background:var(--green);color:white}button.secondary{background:#
 .hidden{display:none!important}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}.tabs button{margin:0}
 small.note{display:block;color:var(--muted);line-height:1.7;margin-top:8px}
 hr{border:0;border-top:1px solid var(--line);margin:12px 0}
-</style>
+body{font-size:var(--fs,16px);font-family:var(--ff,Tahoma),Tahoma,Arial,sans-serif}input,button,select,textarea{font-family:inherit}input,button,select,textarea{font-size:var(--fs,16px)}.stat{font-size:var(--num,23px)!important}.row b,.card b{font-size:calc(var(--num,23px)*.75)}</style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -310,6 +311,9 @@ render();cloudInit();loadAppIdentity();
 <label>أو ارفع صورة لوجو من موبايلك</label><input type="file" accept="image/*" onchange="uploadLogo(event)">
 <h3>لون التطبيق</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="applyColor('#174d3b')" style="background:#174d3b;color:#fff;border-radius:20px;padding:8px 14px">أخضر</button><button onclick="applyColor('#2e7d32')" style="background:#2e7d32;color:#fff;border-radius:20px;padding:8px 14px">أخضر فاتح</button><button onclick="applyColor('#00695c')" style="background:#00695c;color:#fff;border-radius:20px;padding:8px 14px">زمردي</button><button onclick="applyColor('#14507a')" style="background:#14507a;color:#fff;border-radius:20px;padding:8px 14px">أزرق</button><button onclick="applyColor('#0277bd')" style="background:#0277bd;color:#fff;border-radius:20px;padding:8px 14px">سماوي</button><button onclick="applyColor('#1b2a4a')" style="background:#1b2a4a;color:#fff;border-radius:20px;padding:8px 14px">كحلي</button><button onclick="applyColor('#5e35b1')" style="background:#5e35b1;color:#fff;border-radius:20px;padding:8px 14px">بنفسجي</button><button onclick="applyColor('#ad1457')" style="background:#ad1457;color:#fff;border-radius:20px;padding:8px 14px">وردي</button><button onclick="applyColor('#b42318')" style="background:#b42318;color:#fff;border-radius:20px;padding:8px 14px">أحمر</button><button onclick="applyColor('#e65100')" style="background:#e65100;color:#fff;border-radius:20px;padding:8px 14px">برتقالي</button><button onclick="applyColor('#6b4423')" style="background:#6b4423;color:#fff;border-radius:20px;padding:8px 14px">بني</button><button onclick="applyColor('#8d6e00')" style="background:#8d6e00;color:#fff;border-radius:20px;padding:8px 14px">دهبي</button><button onclick="applyColor('#455a64')" style="background:#455a64;color:#fff;border-radius:20px;padding:8px 14px">رمادي</button><button onclick="applyColor('#222222')" style="background:#222222;color:#fff;border-radius:20px;padding:8px 14px">أسود</button></div>
 <label>أو اختار أي لون بنفسك</label><input type="color" id="customColor" value="#174d3b" style="height:48px" onchange="applyColor(this.value)">
+<h3>نوع الخط</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="applyFontFamily('Cairo')" style="font-family:'Cairo';background:#f0f0f0;border-radius:12px;padding:8px 14px">القاهرة</button><button onclick="applyFontFamily('Almarai')" style="font-family:'Almarai';background:#f0f0f0;border-radius:12px;padding:8px 14px">المراعي</button><button onclick="applyFontFamily('Tajawal')" style="font-family:'Tajawal';background:#f0f0f0;border-radius:12px;padding:8px 14px">تجول</button><button onclick="applyFontFamily('Amiri')" style="font-family:'Amiri';background:#f0f0f0;border-radius:12px;padding:8px 14px">أميري</button><button onclick="applyFontFamily('Noto Kufi Arabic')" style="font-family:'Noto Kufi Arabic';background:#f0f0f0;border-radius:12px;padding:8px 14px">كوفي</button></div>
+<h3>حجم الخط</h3><input type="range" id="fontRange" min="13" max="22" step="1" oninput="applyFont(this.value)">
+<h3>حجم الأرقام</h3><input type="range" id="numRange" min="16" max="38" step="1" oninput="applyNum(this.value)">
 <h3>تغيير الرقم السري</h3>
 <label>الرقم الحالي</label><input id="oldPin" type="password" inputmode="numeric">
 <label>الرقم الجديد</label><input id="newPin" type="password" inputmode="numeric">
@@ -318,12 +322,15 @@ render();cloudInit();loadAppIdentity();
 <button style="width:100%" onclick="document.getElementById('settingsModal').style.display='none'">إغلاق</button>
 </div></div>
 <script>
-function openSettings(){document.getElementById('appNameInput').value=localStorage.getItem('appName')||'أنوار الإسلام';document.getElementById('settingsModal').style.display='grid'}
+function applyFontFamily(f){document.documentElement.style.setProperty('--ff',"'"+f+"'");localStorage.setItem('appFontFamily',f)}
+function applyFont(v){document.documentElement.style.setProperty('--fs',v+'px');localStorage.setItem('appFont',v)}
+function applyNum(v){document.documentElement.style.setProperty('--num',v+'px');localStorage.setItem('appNum',v)}
+function openSettings(){document.getElementById('fontRange').value=localStorage.getItem('appFont')||16;document.getElementById('numRange').value=localStorage.getItem('appNum')||23;document.getElementById('appNameInput').value=localStorage.getItem('appName')||'أنوار الإسلام';document.getElementById('settingsModal').style.display='grid'}
 function applyColor(c){document.documentElement.style.setProperty('--green',c);document.documentElement.style.setProperty('--green2',c);localStorage.setItem('appColor',c)}
 function saveAppName(){const n=document.getElementById('appNameInput').value.trim();if(!n)return;localStorage.setItem('appName',n);loadAppIdentity();alert('تم حفظ الاسم')}
 function setLogo(e){localStorage.setItem('appLogo',e);localStorage.removeItem('appLogoImg');loadAppIdentity()}
 function uploadLogo(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{localStorage.setItem('appLogoImg',r.result);loadAppIdentity()};r.readAsDataURL(f)}
-function loadAppIdentity(){const n=localStorage.getItem('appName');if(n){document.getElementById('appTitle').textContent=n;document.title=n}const img=localStorage.getItem('appLogoImg'),e=localStorage.getItem('appLogo');document.getElementById('appLogo').innerHTML=img?'<img src="'+img+'" style="width:34px;height:34px;border-radius:8px;vertical-align:middle;object-fit:cover">':(e||'🕌');const c=localStorage.getItem('appColor');if(c)applyColor(c)}
+function loadAppIdentity(){const n=localStorage.getItem('appName');if(n){document.getElementById('appTitle').textContent=n;document.title=n}const img=localStorage.getItem('appLogoImg'),e=localStorage.getItem('appLogo');document.getElementById('appLogo').innerHTML=img?'<img src="'+img+'" style="width:34px;height:34px;border-radius:8px;vertical-align:middle;object-fit:cover">':(e||'🕌');const c=localStorage.getItem('appColor');if(c)applyColor(c);applyFont(localStorage.getItem('appFont')||16);const ff=localStorage.getItem('appFontFamily');if(ff)applyFontFamily(ff);applyNum(localStorage.getItem('appNum')||23)}
 async function changePin(){const o=document.getElementById('oldPin').value.trim(),n=document.getElementById('newPin').value.trim();if(n.length<6)return alert('الرقم الجديد 6 أرقام على الأقل');const u=firebase.auth().currentUser;if(!u)return alert('سجل الدخول الأول');try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,'anwar-pin-'+o));await u.updatePassword('anwar-pin-'+n);alert('تم تغيير الرقم السري على كل الأجهزة')}catch(e){alert('الرقم الحالي غلط')}}
 </script>
 </body></html>
