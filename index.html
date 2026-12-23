@@ -53,12 +53,10 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 <body>
 <header><h1>أنوار الإسلام</h1><p>إدارة المحل والبضائع والديون</p><div id="cloudStatus">وضع المعاينة — البيانات محفوظة على هذا الجهاز فقط</div></header>
 <div id="cloudGate" style="display:none"><div class="gate">
-<h2>أنوار الإسلام</h2><p>تسجيل الدخول لمزامنة بيانات المحل بين الأجهزة</p>
-<label>البريد الإلكتروني</label><input id="authEmail" type="email" autocomplete="username" placeholder="name@example.com">
-<label>كلمة المرور</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+<h2>أنوار الإسلام</h2><p>اكتب الرقم السري بتاع المحل، وهو نفسه على كل الأجهزة</p>
+<label>الرقم السري</label><input id="authPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••">
 <button class="primary" onclick="cloudLogin()">دخول</button>
-<button class="secondary" onclick="cloudRegister()">إنشاء حساب جديد</button>
-<p class="muted" id="authMessage">كل الحسابات المسجلة لها نفس الصلاحيات.</p>
+<p class="muted" id="authMessage">أول مرة بس: اكتب رقم سري جديد 6 أرقام على الأقل، وهيبقى هو رقم دخول كل الأجهزة.</p>
 </div></div>
 <div style="max-width:760px;margin:10px auto 0;padding:9px 12px;color:#174d3b;background:#e6efe9;border-radius:10px;font-size:12px;text-align:center">نسخة بداية جديدة وفارغة — ابدأ بإضافة بضائعك وبيانات محلك</div><main id="app"></main>
 <script>
@@ -97,7 +95,7 @@ function setCloudStatus(s){const e=document.getElementById('cloudStatus');if(e)e
 function cloudConfigured(){return firebaseConfig.apiKey && !firebaseConfig.apiKey.includes('ضع_') && firebaseConfig.projectId && !firebaseConfig.projectId.includes('ضع_')}
 function cloudInit(){
  if(!cloudConfigured()){document.getElementById('authMessage').textContent='يلزم إدخال إعدادات مشروع Firebase أولًا. راجع ملف README_AR.';setCloudStatus('في انتظار إعداد Firebase');return}
- try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);cloudReady=true;
+ try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);cloudReady=true;if(!localStorage.getItem('pinLoginV1')){localStorage.setItem('pinLoginV1','1');firebase.auth().signOut()}
  firebase.auth().onAuthStateChanged(async user=>{
   cloudUser=user||null;
   const gate=document.getElementById('cloudGate');
@@ -107,7 +105,7 @@ function cloudInit(){
   try{
    const snap=await ref.get();
    if(!snap.exists){await ref.set({data:db,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid});}
-   else {const remote=snap.data().data;if(remote&&typeof remote==='object'){applyingCloud=true;db={...defaults,...remote};localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;render()}}
+   else {const remote=snap.data().data;if(remote&&typeof remote==='object'){applyingCloud=true;db={...defaults,...remote};if(!db.cleanStart2026){db.items=[];db.debts=[];db.payments=[];db.moves=[];db.expenses=[];db.priceHistory=[];db.cashBalance=0;db.cleanStart2026=true;await ref.set({data:db,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid})}localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;render()}}
    if(cloudUnsubscribe)cloudUnsubscribe();
    cloudUnsubscribe=ref.onSnapshot(s=>{
     if(!s.exists||!s.data().data)return;
@@ -120,8 +118,7 @@ function cloudInit(){
  });
  }catch(e){document.getElementById('authMessage').textContent='خطأ في إعداد Firebase: '+e.message}
 }
-async function cloudLogin(){if(!cloudReady)return alert('أدخل إعدادات Firebase أولًا');const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(!email||!password)return alert('اكتب البريد الإلكتروني وكلمة المرور');try{await firebase.auth().signInWithEmailAndPassword(email,password)}catch(e){alert('تعذر تسجيل الدخول: '+e.message)}}
-async function cloudRegister(){if(!cloudReady)return alert('أدخل إعدادات Firebase أولًا');const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(!email||password.length<6)return alert('اكتب بريدًا صحيحًا وكلمة مرور 6 أحرف على الأقل');try{await firebase.auth().createUserWithEmailAndPassword(email,password);alert('تم إنشاء الحساب. استخدم نفس الحساب على أجهزتك الأخرى أو أنشئ حسابات إضافية.')}catch(e){alert('تعذر إنشاء الحساب: '+e.message)}}
+async function cloudLogin(){if(!cloudReady)return alert('جارٍ الاتصال، استنى ثواني وحاول تاني');const pin=document.getElementById('authPin').value.trim();if(pin.length<6)return alert('اكتب رقم سري 6 أرقام على الأقل');const email='shop@anwar-alislam.app',password='anwar-pin-'+pin;try{await firebase.auth().signInWithEmailAndPassword(email,password)}catch(e){try{await firebase.auth().createUserWithEmailAndPassword(email,password);alert('تم إنشاء الرقم السري. استخدم نفس الرقم على كل الأجهزة.')}catch(e2){alert('الرقم السري غلط، حاول تاني')}}}
 async function cloudLogout(){if(cloudReady)await firebase.auth().signOut()}
 function queueCloudSave(){
  if(applyingCloud||!cloudUser||!cloudReady)return;
@@ -307,6 +304,6 @@ function moveStock(){const it=selectedMoveItem,q=Number(document.getElementById(
  if(moveMode==='return'){const sale=db.moves.find(m=>m.id===document.getElementById('returnSale')?.value&&m.type==='out');if(!sale||sale.itemId!==it.id)return alert('اختر فاتورة البيع الأصلية أولًا');const available=Number(sale.qty)-Number(sale.returnedQty||0);if(q>available)return alert('الكمية المرتجعة أكبر من الكمية المتبقية من الفاتورة');const total=Number((Number(sale.unitPrice)*q).toFixed(2));const debt=sale.debtId?db.debts.find(d=>d.id===sale.debtId):db.debts.find(d=>d.moveId===sale.id&&d.side==='toShop');const debtReduction=debt?Math.min(remaining(debt),total):0;const cashRefund=Number((total-debtReduction).toFixed(2));if(cashRefund>Number(db.cashBalance||0))return alert('الرصيد الكاش غير كافٍ لرد المبلغ النقدي. راجع دين العميل أو رصيد الكاش.');const costUnit=Number(sale.costUnit??it.buy??0);it.qty=Number(it.qty||0)+q;it.stockValue=itemStockValue(it)+costUnit*q;db.cashBalance=Number((Number(db.cashBalance||0)-cashRefund).toFixed(2));if(debt&&debtReduction>0)debt.amount=Math.max(sumPaid(debt.id),Number(debt.amount)-debtReduction);sale.returnedQty=Number(sale.returnedQty||0)+q;db.moves.push({id:crypto.randomUUID(),itemId:it.id,name:it.name,code:it.code,type:'return',qty:q,unit:it.unit||'piece',unitPrice:Number(sale.unitPrice),total,paid:cashRefund,debtAmount:debtReduction,contact:sale.contact||'',date:dateToStamp(chosenDate),createdAt:Date.now(),costUnit,currentBuy:Number(it.buy||0),originalMoveId:sale.id,note:'مرتجع مرتبط بفاتورة بيع أصلية'});save();returnFilterItemId=null;return};if(type==='out'&&q>it.qty)return alert('الكمية المطلوبة أكبر من الرصيد');const priceType=document.getElementById('salePriceType')?.value||'retail';const unitPrice=type==='out'?Number(it[priceType]??it.sell??0):Number(it.buy||0);const liveCost=itemAverageCost(it);if(type==='out'&&unitPrice+0.000001<liveCost)return alert('تم إيقاف البيع: سعر البيع المحدد أقل من متوسط تكلفة الصنف الحالية ('+money(liveCost)+'). عدّل سعر البيع أولًا حتى لا تبيع بخسارة.');if(type==='in'&&(unitPrice>Number(it.wholesale||0)+0.000001||unitPrice>Number(it.retail??it.sell??0)+0.000001))return alert('تم إيقاف تسجيل الوارد: سعر الشراء الجديد أعلى من أحد أسعار البيع. عدّل أسعار البيع أولًا حتى تضمن عدم البيع بخسارة.');const total=unitPrice*q;const paidField=document.getElementById('movePaid').value;if(paidField===''||!Number.isFinite(Number(paidField)))return alert('اكتب المبلغ المدفوع أو المقبوض');const paid=Number(paidField);if(paid<0||paid>total)return alert('المبلغ المدفوع أو المقبوض يجب ألا يقل عن صفر أو يزيد عن إجمالي الفاتورة');const remainder=Math.max(0,Number((total-paid).toFixed(2)));const contact=document.getElementById('moveContact').value.trim();if(remainder>0&&!contact)return alert(type==='out'?'اكتب اسم العميل لتسجيل باقي المبلغ كدين للمحل':'اكتب اسم المورد لتسجيل باقي المبلغ كدين على المحل');const oldQty=Number(it.qty)||0,oldValue=itemStockValue(it),costUnit=oldQty>0?oldValue/oldQty:Number(it.buy||0);if(type==='in'){it.qty=oldQty+q;it.stockValue=oldValue+q*unitPrice;const previousBuy=Number(it.buy)||0;if(unitPrice!==previousBuy){db.priceHistory=db.priceHistory||[];db.priceHistory.push({id:crypto.randomUUID(),itemId:it.id,name:it.name,code:it.code,oldPrice:previousBuy,newPrice:unitPrice,date:dateToStamp(chosenDate),reason:'تغيير السعر عند تسجيل وارد جديد'})}it.buy=unitPrice}else{it.qty=oldQty-q;it.stockValue=Math.max(0,oldValue-costUnit*q)}db.cashBalance=Number(db.cashBalance||0)+(type==='out'?paid:-paid);const moveId=crypto.randomUUID();let debtId=null;if(remainder>0){debtId=crypto.randomUUID();db.debts.push({id:debtId,name:contact,phone:'',amount:remainder,side:type==='out'?'toShop':'fromShop',note:(type==='out'?'باقي فاتورة بيع ':'باقي فاتورة شراء ')+it.name,date:dateToStamp(chosenDate),moveId})}db.moves.push({id:moveId,itemId:it.id,name:it.name,code:it.code,type,qty:q,unit:it.unit||'piece',priceType:type==='out'?priceType:'buy',unitPrice,total,paid,debtAmount:remainder,contact,date:dateToStamp(chosenDate),createdAt:Date.now(),costUnit:type==='in'?unitPrice:costUnit,debtId,currentBuy:Number(it.buy||0)});save()}
 if('serviceWorker' in navigator && !(window.Capacitor && typeof window.Capacitor.isNativePlatform==='function' && window.Capacitor.isNativePlatform())){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 render();
-cloudInit();
+// Preview mode: do not require Firebase sign-in.
 </script>
 </body></html>
