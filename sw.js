@@ -1,4 +1,4 @@
-const CACHE='anwar-islam-v3';
+const CACHE='anwar-islam-v4';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg',
 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js',
