@@ -60,7 +60,7 @@ body{font-size:var(--fs,16px);font-family:var(--ff,Tahoma),Tahoma,Arial,sans-ser
 <div style="max-width:760px;margin:10px auto 0;padding:9px 12px;color:#174d3b;background:#e6efe9;border-radius:10px;font-size:12px;text-align:center">نسخة بداية جديدة وفارغة — ابدأ بإضافة بضائعك وبيانات محلك</div><main id="app"></main>
 <script>
 const KEY='anwar-islam-pwa-v2-clean-start';
-const defaults={categories:['الكهرباء','العدد الكهربائية','البويات والحديد','المفاتيح'],categoryImages:{},items:[],debts:[],payments:[],moves:[],priceHistory:[],expenses:[],cashBalance:0};
+const defaults={categories:['الكهرباء','العدد الكهربائية','البويات والحديد','المفاتيح','أصناف متنوعة'],categoryImages:{},items:[],debts:[],payments:[],moves:[],priceHistory:[],expenses:[],cashBalance:0};
 let db=load(), page='capital', debtTab='toShop', currentCat=null, selectedMoveItem=null, moveMode='out', inventoryBasis='buy', returnFilterItemId=null;
 let reportFrom=todayISO().slice(0,8)+'01', reportTo=todayISO(), reportType='all', reportQuery='', priceReportOpen=false;
 if(!Array.isArray(db.priceHistory))db.priceHistory=[];
@@ -75,11 +75,13 @@ const unitName=u=>UNITS[u]||'قطعة';
 const unitLongName=u=>'ال'+unitName(u);
 const fractionalUnit=u=>['kg','liter','m','m2'].includes(u);
 const SUBUNITS={kg:[['كيلو',1],['جرام',0.001],['طن',1000]],liter:[['لتر',1],['مللي',0.001]],m:[['متر',1],['سم',0.01]],m2:[['متر مربع',1]]};
-function fillMoveUnits(){const sel=document.getElementById('moveUnitScale');if(!sel||!selectedMoveItem)return;const opts=SUBUNITS[selectedMoveItem.unit]||[[unitName(selectedMoveItem.unit),1]];sel.innerHTML=opts.map(o=>`<option value="${o[1]}">${o[0]}</option>`).join('');sel.style.display=opts.length>1?'':'none'}
+function fillMoveUnits(){const sel=document.getElementById('moveUnitScale');if(!sel||!selectedMoveItem)return;const opts=SUBUNITS[selectedMoveItem.unit]||[[selectedMoveItem.unit==='piece'?'عدد':unitName(selectedMoveItem.unit),1]];sel.innerHTML=opts.map(o=>`<option value="${o[1]}">${o[0]}</option>`).join('');sel.style.display=''}
 const moveScale=()=>Number(document.getElementById('moveUnitScale')?.value||1);
 // نقل أصناف قسمي الوزن والمتر القدام وحذف القسمين
-(function(){const wi=db.categories.indexOf('أصناف تباع بالوزن'),mi=db.categories.indexOf('أصناف تباع بالمتر');if(wi<0&&mi<0)return;(db.items||[]).forEach(it=>{if(!it.unit)it.unit=Number(it.cat)===wi?'kg':Number(it.cat)===mi?'m':'piece'});const hasOld=(db.items||[]).some(it=>Number(it.cat)===wi||Number(it.cat)===mi);let other=db.categories.indexOf('أصناف أخرى');if(hasOld&&other<0){db.categories.push('أصناف أخرى');other=db.categories.length-1}const oldCats=db.categories.slice();db.categories=db.categories.filter(c=>c!=='أصناف تباع بالوزن'&&c!=='أصناف تباع بالمتر');(db.items||[]).forEach(it=>{const name=oldCats[Number(it.cat)];it.cat=(name==='أصناف تباع بالوزن'||name==='أصناف تباع بالمتر')?db.categories.indexOf('أصناف أخرى'):db.categories.indexOf(name);if(it.cat<0)it.cat=0})})();
+(function(){const wi=db.categories.indexOf('أصناف تباع بالوزن'),mi=db.categories.indexOf('أصناف تباع بالمتر');if(wi<0&&mi<0)return;(db.items||[]).forEach(it=>{if(!it.unit)it.unit=Number(it.cat)===wi?'kg':Number(it.cat)===mi?'m':'piece'});const hasOld=(db.items||[]).some(it=>Number(it.cat)===wi||Number(it.cat)===mi);let other=db.categories.indexOf('أصناف متنوعة');if(hasOld&&other<0){db.categories.push('أصناف متنوعة');other=db.categories.length-1}const oldCats=db.categories.slice();db.categories=db.categories.filter(c=>c!=='أصناف تباع بالوزن'&&c!=='أصناف تباع بالمتر');(db.items||[]).forEach(it=>{const name=oldCats[Number(it.cat)];it.cat=(name==='أصناف تباع بالوزن'||name==='أصناف تباع بالمتر')?db.categories.indexOf('أصناف متنوعة'):db.categories.indexOf(name);if(it.cat<0)it.cat=0})})();
 (db.items||[]).forEach(it=>{if(!UNITS[it.unit])it.unit='piece';if(it.retail===undefined||it.retail===null||it.retail===''||(Number(it.retail)===0&&Number(it.sell)>0))it.retail=Number(it.sell)||0;if(it.wholesale===undefined||it.wholesale===null||it.wholesale==='')it.wholesale=Number(it.sell)||Number(it.retail)||0;it.sell=Number(it.retail)||0;if(it.stockValue===undefined||it.stockValue===null||it.stockValue===''||!Number.isFinite(Number(it.stockValue)))it.stockValue=(Number(it.qty)||0)*(Number(it.buy)||0)});
+function normalizeDb(){let changed=false;if(!db.categories.includes('أصناف متنوعة')){db.categories.push('أصناف متنوعة');changed=true}const wi=db.categories.indexOf('أصناف تباع بالوزن'),mi=db.categories.indexOf('أصناف تباع بالمتر');if(wi>=0||mi>=0){changed=true;(db.items||[]).forEach(it=>{if(!UNITS[it.unit])it.unit=Number(it.cat)===wi?'kg':Number(it.cat)===mi?'m':'piece'});const hasOld=(db.items||[]).some(it=>Number(it.cat)===wi||Number(it.cat)===mi);if(hasOld&&!db.categories.includes('أصناف متنوعة'))db.categories.push('أصناف متنوعة');const old=db.categories.slice();db.categories=db.categories.filter(c=>c!=='أصناف تباع بالوزن'&&c!=='أصناف تباع بالمتر');(db.items||[]).forEach(it=>{const n=old[Number(it.cat)];it.cat=(n==='أصناف تباع بالوزن'||n==='أصناف تباع بالمتر')?db.categories.indexOf('أصناف متنوعة'):db.categories.indexOf(n);if(it.cat<0)it.cat=0})}(db.items||[]).forEach(it=>{if(!UNITS[it.unit]){it.unit='piece';changed=true}});if(selectedMoveItem)selectedMoveItem=db.items.find(it=>it.id===selectedMoveItem.id)||null;return changed}
+const userBusy=()=>{const a=document.activeElement;return a&&['INPUT','SELECT','TEXTAREA'].includes(a.tagName)&&a.value!==''};
 function load(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return structuredClone(defaults)}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render();queueCloudSave()}
 // إعدادات Firebase: ضع بيانات مشروعك هنا بعد إنشائه من Firebase Console.
@@ -107,13 +109,13 @@ function cloudInit(){
   try{
    const snap=await ref.get();
    if(!snap.exists){await ref.set({data:db,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid});}
-   else {const remote=snap.data().data;if(remote&&typeof remote==='object'){applyingCloud=true;db={...defaults,...remote};localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;render()}}
+   else {const remote=snap.data().data;if(remote&&typeof remote==='object'){applyingCloud=true;db={...defaults,...remote};const ch=normalizeDb();localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;if(ch)queueCloudSave();if(!userBusy())render()}}
    if(cloudUnsubscribe)cloudUnsubscribe();
    cloudUnsubscribe=ref.onSnapshot(s=>{
     if(!s.exists||!s.data().data)return;
     const remote=s.data().data;
     if(s.data().updatedBy===firebase.auth().currentUser?.uid)return;
-    applyingCloud=true;db={...defaults,...remote};localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;render();setCloudStatus('تم استلام تحديث من جهاز آخر');
+    applyingCloud=true;db={...defaults,...remote};const ch=normalizeDb();localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;if(ch)queueCloudSave();if(!userBusy()&&!selectedMoveItem)render();setCloudStatus('تم استلام تحديث من جهاز آخر');
    },err=>setCloudStatus('تعذر استقبال التحديث: '+err.message));
    setCloudStatus('متصل — المزامنة مفعّلة');
   }catch(e){setCloudStatus('خطأ في قاعدة البيانات: '+e.message)}
