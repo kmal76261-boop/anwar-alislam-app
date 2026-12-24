@@ -1,4 +1,4 @@
-const CACHE='anwar-islam-v4';
+const CACHE='anwar-islam-v5';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg',
 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js',
@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
  const url=new URL(e.request.url);
  if(url.hostname.includes('firestore.googleapis.com')||url.hostname.includes('identitytoolkit')||url.hostname.includes('securetoken'))return;
  if(e.request.mode==='navigate'){
-   e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(CACHE).then(c=>c.put('./index.html',cp));return r}).catch(()=>caches.match('./index.html').then(r=>r||caches.match('./'))));
+   e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(CACHE).then(c=>c.put('./index.html',cp));return r}).catch(()=>caches.match('./index.html',{ignoreSearch:true}).then(r=>r||caches.match('./',{ignoreSearch:true}))));
    return;
  }
  e.respondWith(caches.match(e.request).then(hit=>{
