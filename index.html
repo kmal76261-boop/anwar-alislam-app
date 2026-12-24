@@ -57,7 +57,7 @@ body{font-size:var(--fs,16px);font-family:var(--ff,Tahoma),Tahoma,Arial,sans-ser
 <div id="cloudGate" style="display:none"><div class="gate">
 <h2>أنوار الإسلام</h2><p>اكتب الرقم السري بتاع المحل، وهو نفسه على كل الأجهزة</p><label>الرقم السري</label><input id="authPin" type="password" inputmode="numeric" placeholder="••••••"><button class="primary" onclick="cloudLogin()">دخول</button><p class="muted" id="authMessage">أول مرة بس: اكتب رقم سري جديد 6 أرقام على الأقل.</p>
 </div></div>
-<div style="max-width:760px;margin:10px auto 0;padding:9px 12px;color:#174d3b;background:#e6efe9;border-radius:10px;font-size:12px;text-align:center">نسخة بداية جديدة وفارغة — ابدأ بإضافة بضائعك وبيانات محلك</div><main id="app"></main>
+<div id="freshBanner" style="max-width:760px;margin:10px auto 0;padding:9px 12px;color:#174d3b;background:#e6efe9;border-radius:10px;font-size:12px;text-align:center">نسخة بداية جديدة وفارغة — ابدأ بإضافة بضائعك وبيانات محلك</div><main id="app"></main>
 <script>
 const KEY='anwar-islam-pwa-v2-clean-start';
 const defaults={categories:['الكهرباء','العدد الكهربائية','البويات والحديد','المفاتيح','أصناف متنوعة'],categoryImages:{},items:[],debts:[],payments:[],moves:[],priceHistory:[],expenses:[],cashBalance:0};
@@ -83,7 +83,8 @@ const moveScale=()=>Number(document.getElementById('moveUnitScale')?.value||1);
 function normalizeDb(){let changed=false;if(!db.categories.includes('أصناف متنوعة')){db.categories.push('أصناف متنوعة');changed=true}const wi=db.categories.indexOf('أصناف تباع بالوزن'),mi=db.categories.indexOf('أصناف تباع بالمتر');if(wi>=0||mi>=0){changed=true;(db.items||[]).forEach(it=>{if(!UNITS[it.unit])it.unit=Number(it.cat)===wi?'kg':Number(it.cat)===mi?'m':'piece'});const hasOld=(db.items||[]).some(it=>Number(it.cat)===wi||Number(it.cat)===mi);if(hasOld&&!db.categories.includes('أصناف متنوعة'))db.categories.push('أصناف متنوعة');const old=db.categories.slice();db.categories=db.categories.filter(c=>c!=='أصناف تباع بالوزن'&&c!=='أصناف تباع بالمتر');(db.items||[]).forEach(it=>{const n=old[Number(it.cat)];it.cat=(n==='أصناف تباع بالوزن'||n==='أصناف تباع بالمتر')?db.categories.indexOf('أصناف متنوعة'):db.categories.indexOf(n);if(it.cat<0)it.cat=0})}(db.items||[]).forEach(it=>{if(!UNITS[it.unit]){it.unit='piece';changed=true}if(typeof it.qty!=='number'||!Number.isFinite(it.qty)){it.qty=Number(it.qty)||0;changed=true}if(typeof it.stockValue!=='number'||!Number.isFinite(it.stockValue)){it.stockValue=it.qty*(Number(it.buy)||0);changed=true}});(db.moves||[]).forEach(m=>{if(typeof m.qty!=='number'||!Number.isFinite(m.qty)){m.qty=Number(m.qty)||0;changed=true}});if(selectedMoveItem)selectedMoveItem=db.items.find(it=>it.id===selectedMoveItem.id)||null;return changed}
 const userBusy=()=>{const a=document.activeElement;return a&&['INPUT','SELECT','TEXTAREA'].includes(a.tagName)&&a.value!==''};
 function load(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return structuredClone(defaults)}}
-function save(){localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem('pendingSync','1');render();queueCloudSave()}
+function hasData(d){return !!d&&(((d.items||[]).length)||((d.debts||[]).length)||((d.moves||[]).length)||((d.payments||[]).length)||((d.expenses||[]).length)||Number(d.cashBalance||0)!==0)}
+function save(){try{const prev=localStorage.getItem(KEY);if(prev&&hasData(JSON.parse(prev)))localStorage.setItem(KEY+'-backup',prev)}catch(e){} db._updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem('pendingSync','1');render();queueCloudSave()}
 // إعدادات Firebase: ضع بيانات مشروعك هنا بعد إنشائه من Firebase Console.
 const firebaseConfig = {
   apiKey: "AIzaSyAn6NYa79bo64hLPFbI35tRDHB6tAdCf54",
@@ -94,7 +95,7 @@ const firebaseConfig = {
   appId: "1:585780471704:web:1c313691beb769bdfd2ded",
   measurementId: "G-1SF3RCL6Q2"
 };
-let cloudReady=false, cloudUser=null, cloudUnsubscribe=null, cloudWriteTimer=null, applyingCloud=false;
+let cloudReady=false, cloudUser=null, cloudUnsubscribe=null, cloudWriteTimer=null, applyingCloud=false, cloudLoaded=false; const deviceId=localStorage.getItem('deviceId')||(localStorage.setItem('deviceId',Date.now()+'-'+Math.random().toString(36).slice(2)),localStorage.getItem('deviceId')); function applyRemote(remote){try{if(hasData(db))localStorage.setItem(KEY+'-backup',JSON.stringify(db))}catch(e){} applyingCloud=true;db={...defaults,...remote};normalizeDb();localStorage.setItem(KEY,JSON.stringify(db));localStorage.removeItem('pendingSync');applyingCloud=false;if(!userBusy()&&!selectedMoveItem)render()}
 function setCloudStatus(s){const e=document.getElementById('cloudStatus');if(e)e.textContent=s}
 function cloudConfigured(){return firebaseConfig.apiKey && !firebaseConfig.apiKey.includes('ضع_') && firebaseConfig.projectId && !firebaseConfig.projectId.includes('ضع_')}
 function cloudInit(){
@@ -108,14 +109,23 @@ function cloudInit(){
   const ref=firebase.firestore().collection('shops').doc('anwarAlIslam');
   try{
    const snap=await ref.get();
-   if(!snap.exists){await ref.set({data:JSON.parse(JSON.stringify(db)),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid});}
-   else if(localStorage.getItem('pendingSync')){queueCloudSave()}else {const remote=snap.data().data;if(remote&&typeof remote==='object'){applyingCloud=true;db={...defaults,...remote};const ch=normalizeDb();localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;if(ch)queueCloudSave();if(!userBusy())render()}}
+   const remote=snap.exists?snap.data().data:null;
+   cloudLoaded=true;
+   if(!snap.exists){if(hasData(db))queueCloudSave();}
+   else if(hasData(remote)&&!hasData(db)){applyRemote(remote)}
+   else if(hasData(db)&&!hasData(remote)){queueCloudSave()}
+   else if(hasData(db)&&hasData(remote)&&localStorage.getItem('pendingSync')){
+     if(Number(db._updatedAt||0)>=Number(remote._updatedAt||0))queueCloudSave();else applyRemote(remote);
+   }
+   else if(hasData(remote)){applyRemote(remote)}
    if(cloudUnsubscribe)cloudUnsubscribe();
    cloudUnsubscribe=ref.onSnapshot(s=>{
     if(!s.exists||!s.data().data)return;
     const remote=s.data().data;
-    if(s.data().updatedBy===firebase.auth().currentUser?.uid)return;if(localStorage.getItem('pendingSync')){queueCloudSave();return}
-    applyingCloud=true;db={...defaults,...remote};const ch=normalizeDb();localStorage.setItem(KEY,JSON.stringify(db));applyingCloud=false;if(ch)queueCloudSave();if(!userBusy()&&!selectedMoveItem)render();setCloudStatus('تم استلام تحديث من جهاز آخر');
+    if(s.data().updatedBy===deviceId)return;
+    if(!hasData(remote)&&hasData(db)){setCloudStatus('تم رفض نسخة فارغة من السحابة وحفظ بيانات الجهاز');queueCloudSave();return}
+    if(localStorage.getItem('pendingSync')&&Number(db._updatedAt||0)>Number(remote._updatedAt||0)){queueCloudSave();return}
+    applyRemote(remote);setCloudStatus('تم استلام تحديث من جهاز آخر');
    },err=>setCloudStatus('تعذر استقبال التحديث: '+err.message));
    setCloudStatus('متصل — المزامنة مفعّلة');
   }catch(e){setCloudStatus('خطأ في قاعدة البيانات: '+e.message)}
@@ -126,10 +136,13 @@ async function cloudLogin(){if(!cloudReady)return alert('جارٍ الاتصال
 async function cloudLogout(){if(cloudReady)await firebase.auth().signOut()}
 window.addEventListener('online',()=>{setCloudStatus('النت رجع — جارٍ المزامنة…');queueCloudSave()});window.addEventListener('offline',()=>setCloudStatus('مفيش إنترنت — شغال وبيحفظ على الجهاز'));
 function queueCloudSave(){
- if(applyingCloud)return;if(!navigator.onLine){setCloudStatus('مفيش إنترنت — شغال وبيحفظ على الجهاز، وهيزامن لما النت يرجع');return}if(!cloudUser||!cloudReady)return;
+ if(applyingCloud||!cloudLoaded)return;if(!navigator.onLine){setCloudStatus('مفيش إنترنت — شغال وبيحفظ على الجهاز، وهيزامن لما النت يرجع');return}if(!cloudUser||!cloudReady)return;
  clearTimeout(cloudWriteTimer);setCloudStatus('جارٍ تجهيز المزامنة…');
  cloudWriteTimer=setTimeout(async()=>{
-  try{await firebase.firestore().collection('shops').doc('anwarAlIslam').set({data:JSON.parse(JSON.stringify(db)),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloudUser.uid});localStorage.removeItem('pendingSync');setCloudStatus('تم حفظ التحديث على السحابة')}
+  try{const ref=firebase.firestore().collection('shops').doc('anwarAlIslam');const snap=await ref.get();const remote=snap.exists?snap.data().data:null;
+   if(hasData(remote)&&!hasData(db)){applyRemote(remote);setCloudStatus('تم استرجاع بيانات السحابة بدل النسخة الفارغة');return}
+   if(hasData(remote)&&Number(remote._updatedAt||0)>Number(db._updatedAt||0)&&snap.data().updatedBy!==deviceId){applyRemote(remote);setCloudStatus('تم استلام تحديث أحدث من جهاز آخر');return}
+   await ref.set({data:JSON.parse(JSON.stringify(db)),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:deviceId});localStorage.removeItem('pendingSync');setCloudStatus('تم حفظ التحديث على السحابة')}
   catch(e){localStorage.setItem('pendingSync','1');setCloudStatus('الحفظ على الجهاز تم، والمزامنة هتكمل لما النت يرجع')}
  },700);
 }
@@ -176,6 +189,7 @@ function addExpense(){const category=document.getElementById('expenseCategory').
 function setPage(p){page=p;if(p!=='stock')currentCat=null;render()}
 function openItemReturn(id){returnFilterItemId=id;moveMode='return';page='returns';render()}
 function render(){
+ const fb=document.getElementById('freshBanner');if(fb)fb.style.display=hasData(db)?'none':'';
  const root=document.getElementById('app');
 
  if(page==='capital'){
