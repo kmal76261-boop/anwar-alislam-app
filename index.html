@@ -52,7 +52,23 @@ body{font-size:var(--fs,16px);font-family:var(--ff,Tahoma),Tahoma,Arial,sans-ser
 #cloudStatus{font-size:12px;color:#d7e9df;margin-top:6px}
 </style>
 <style>html,body{overscroll-behavior:none;overscroll-behavior-y:none}</style>
-</head>
+<style>/*bigfonts*/
+body{font-size:calc(var(--fs,18px)*1.06);color:#14231b}
+h2{font-size:26px!important;font-weight:800}
+.tile b,.main-tile b{font-size:calc(var(--fs,18px)*1.28)!important;font-weight:800!important;color:#10231a;line-height:1.35}
+.tile small,.main-tile small{font-size:calc(var(--fs,18px)*.92)!important;color:#3d4f45!important;font-weight:600;line-height:1.5}
+.muted,small.note{font-size:15px!important;color:#3d4f45!important}
+.main-tile .bigicon,.bigicon{font-size:42px!important;line-height:1.15}
+.icon-badge{font-size:30px!important;width:56px!important;height:56px!important}
+.top-icon{font-size:28px!important}
+button{font-size:17px!important;font-weight:700}
+input,select,textarea{font-size:17px!important}
+label{font-size:16px!important;font-weight:700}
+.report-table th,.report-table td{font-size:16px!important;padding:10px 8px!important}
+header h1{font-size:29px!important}
+header p{font-size:15px!important}
+.card b{font-size:18px}
+</style></head>
 <body>
 <header><button onclick="openSettings()" style="position:absolute;left:14px;top:16px;background:#ffffff22;color:#fff;border:0;border-radius:50%!important;width:42px;height:42px;font-size:22px">⚙️</button><h1><span id="appLogo">🕌</span> <span id="appTitle">أنوار الإسلام</span></h1><p>إدارة المحل والبضائع والديون</p><div id="cloudStatus">وضع المعاينة — البيانات محفوظة على هذا الجهاز فقط</div></header>
 <div id="cloudGate"><div class="gate">
@@ -429,7 +445,7 @@ header{background:linear-gradient(135deg,#0d3b2a,#17684a 60%,#1d7a56)!important;
 <button style="width:100%" onclick="closeSettings()">⬅️ رجوع</button>
 </div></div>
 <script>
-function openSettings(){if(window.renderTeam)renderTeam();document.getElementById('appNameInput').value=localStorage.getItem('appName')||'أنوار الإسلام';document.getElementById('fontRange').value=localStorage.getItem('appFont')||16;document.getElementById('numRange').value=localStorage.getItem('appNum')||23;document.getElementById('settingsModal').style.display='grid';history.pushState({settings:1},'')}
+function openSettings(){if(window.renderTeam)renderTeam();document.getElementById('appNameInput').value=localStorage.getItem('appName')||'أنوار الإسلام';document.getElementById('fontRange').value=localStorage.getItem('appFont')||18;document.getElementById('numRange').value=localStorage.getItem('appNum')||23;document.getElementById('settingsModal').style.display='grid';history.pushState({settings:1},'')}
 function closeSettings(){document.getElementById('settingsModal').style.display='none';if(history.state&&history.state.settings)history.back()}
 window.addEventListener('popstate',function(){document.getElementById('settingsModal').style.display='none'});
 function applyColor(c){document.documentElement.style.setProperty('--green',c);document.documentElement.style.setProperty('--green2',c+'cc');localStorage.setItem('appColor',c)}
@@ -440,7 +456,7 @@ function applyFontFamily(f){document.documentElement.style.setProperty('--ff',"'
 function applyFont(v){document.documentElement.style.setProperty('--fs',v+'px');localStorage.setItem('appFont',v)}
 function applyNum(v){document.documentElement.style.setProperty('--num',v+'px');localStorage.setItem('appNum',v)}
 function saveAllSettings(){var n=document.getElementById('appNameInput').value.trim();if(n)localStorage.setItem('appName',n);applyFont(document.getElementById('fontRange').value);applyNum(document.getElementById('numRange').value);loadAppIdentity();alert('تم حفظ الإعدادات ✅');closeSettings()}
-function loadAppIdentity(){var n=localStorage.getItem('appName');if(n){document.getElementById('appTitle').textContent=n;document.title=n}var img=localStorage.getItem('appLogoImg'),e=localStorage.getItem('appLogo');document.getElementById('appLogo').innerHTML=img?'<img src="'+img+'" style="width:34px;height:34px;border-radius:8px;vertical-align:middle;object-fit:cover">':(e||'🕌');var c=localStorage.getItem('appColor');if(c)applyColor(c);applyFont(localStorage.getItem('appFont')||16);applyNum(localStorage.getItem('appNum')||23);var cc=localStorage.getItem('appCardColor');if(cc)applyCardColor(cc);var ff=localStorage.getItem('appFontFamily');if(ff)applyFontFamily(ff)}
+function loadAppIdentity(){var n=localStorage.getItem('appName');if(n){document.getElementById('appTitle').textContent=n;document.title=n}var img=localStorage.getItem('appLogoImg'),e=localStorage.getItem('appLogo');document.getElementById('appLogo').innerHTML=img?'<img src="'+img+'" style="width:34px;height:34px;border-radius:8px;vertical-align:middle;object-fit:cover">':(e||'🕌');var c=localStorage.getItem('appColor');if(c)applyColor(c);applyFont(localStorage.getItem('appFont')||18);applyNum(localStorage.getItem('appNum')||23);var cc=localStorage.getItem('appCardColor');if(cc)applyCardColor(cc);var ff=localStorage.getItem('appFontFamily');if(ff)applyFontFamily(ff)}
 async function changePin(){var o=document.getElementById('oldPin').value.trim(),n=document.getElementById('newPin').value.trim();if(n.length<6)return alert('الرقم الجديد 6 أرقام على الأقل');var u=firebase.auth().currentUser;if(!u)return alert('سجل الدخول الأول');try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,'anwar-pin-'+o));await u.updatePassword('anwar-pin-'+n);alert('تم تغيير الرقم السري')}catch(e){alert('الرقم الحالي غلط')}}
 
 function downloadBackup(){var blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='anwar-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();alert('تم تنزيل النسخة الاحتياطية ✅ احفظ الملف في مكان أمين')}
