@@ -63,7 +63,7 @@ body{font-size:var(--fs,16px);font-family:var(--ff,Tahoma),Tahoma,Arial,sans-ser
 const KEY='anwar-islam-pwa-v2-clean-start';
 const defaults={categories:['الكهرباء','العدد الكهربائية','البويات والحديد','المفاتيح','أصناف متنوعة'],categoryImages:{},items:[],debts:[],payments:[],moves:[],priceHistory:[],expenses:[],cashBalance:0,team:[]};
 let db=load(), page='capital', debtTab='toShop', currentCat=null, selectedMoveItem=null, moveMode='out', inventoryBasis='buy', returnFilterItemId=null;
-let reportFrom=todayISO().slice(0,8)+'01', reportTo=todayISO(), reportType='all', reportQuery='', priceReportOpen=false, inventoryReportOpen=false;
+let reportFrom=todayISO().slice(0,8)+'01', reportTo=todayISO(), reportType='all', reportQuery='', priceReportOpen=false, invFrom=todayISO().slice(0,8)+'01', invTo=todayISO();
 if(!Array.isArray(db.priceHistory))db.priceHistory=[];
 if(!Array.isArray(db.expenses))db.expenses=[];
 if(!Array.isArray(db.team))db.team=[];
@@ -222,7 +222,33 @@ function render(){
 <div class="card tile main-tile" onclick="setPage('stock')"><span class="icon-badge" style="background:#f59e0b">🗂️</span><b>الأصناف والأقسام</b><small>${db.items.length} صنف</small></div><div class="card tile main-tile" onclick="setPage('lowstock')"><span class="icon-badge" style="background:#e53935">🔔</span><b>تنبيه بانخفاض صنف</b><strong class="stat">${low} صنف</strong></div></div><div class="grid3"><div class="card tile small-tile" onclick="debtTab='fromShop';setPage('debts')"><span class="icon-badge" style="background:#c62828">📕</span><b>ديون على المحل</b><strong class="stat">${money(payables)}</strong></div><div class="card tile small-tile" onclick="setPage('expenses')"><span class="icon-badge" style="background:#6a1b9a">🧾</span><b>المصروفات</b><strong class="stat">${money(db.expenses.reduce((sum,e)=>sum+Number(e.amount||0),0))}</strong></div><div class="card tile small-tile" onclick="returnFilterItemId=null;moveMode='return';setPage('returns')"><span class="icon-badge" style="background:#ef6c00">↩️</span><b>المرتجعات</b><small>مرتجع بيع</small></div></div><div class="grid"><div class="card tile main-tile" onclick="reportFrom=todayISO();reportTo=todayISO();setPage('reports')"><span class="icon-badge" style="background:#1565c0">📅</span><b>تقرير يومي</b><small>حركة النهاردة</small></div><div class="card tile main-tile" onclick="reportFrom=todayISO().slice(0,8)+'01';reportTo=todayISO();setPage('reports')"><span class="icon-badge" style="background:#283593">📊</span><b>تقرير بالفترة</b><small>من تاريخ إلى تاريخ</small></div></div>`;
  }
  if(page==='inventory'){
-  root.innerHTML=`<button class="secondary back" onclick="setPage('capital')">← رجوع للإجمالي العام لرأس المال</button><h2>إجمالي البضائع</h2><div class="grid"><div class="card tile main-tile" onclick="setPage('stock')"><span class="bigicon">🗂️</span><b>الأصناف</b><small>عرض الأقسام وإدارة الأصناف</small></div><div class="card tile main-tile" onclick="setPage('moves')"><span class="bigicon">⇄</span><b>حركة البضائع</b><small>البيع والوارد وسجل الحركات</small></div><div class="card tile main-tile" onclick="setPage('reports')"><span class="bigicon">📊</span><b>تقارير حركة البضائع</b><small>بحث تفصيلي بالمواعيد والأصناف</small></div></div>`;
+  root.innerHTML=`<button class="secondary back" onclick="setPage('capital')">← رجوع للإجمالي العام لرأس المال</button><h2>إجمالي البضائع</h2><div class="grid"><div class="card tile main-tile" onclick="setPage('stock')"><span class="bigicon">🗂️</span><b>الأصناف</b><small>عرض الأقسام وإدارة الأصناف</small></div><div class="card tile main-tile" onclick="setPage('moves')"><span class="bigicon">⇄</span><b>حركة البضائع</b><small>البيع والوارد وسجل الحركات</small></div><div class="card tile main-tile" onclick="setPage('reports')"><span class="bigicon">📊</span><b>تقارير حركة البضائع</b><small>بحث تفصيلي بالمواعيد والأصناف</small></div><div class="card tile main-tile" onclick="setPage('inventoryCount')"><span class="bigicon">🧮</span><b>الجرد</b><small>جرد فترة معينة قابل للطباعة والحفظ</small></div></div>`;
+ }
+
+ if(page==='inventoryCount'){
+  const from=new Date(invFrom+'T00:00:00').getTime(), to=new Date(invTo+'T23:59:59').getTime();
+  const fmtQty=v=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:3});
+  let actual={};try{actual=JSON.parse(localStorage.getItem('actualCounts')||'{}')}catch(e){}
+  const rows=db.items.map(it=>{
+    let inQty=0,outQty=0,retQty=0,netFromStart=0;
+    db.moves.filter(m=>m.itemId===it.id||(m.code&&it.code&&m.code===it.code)).forEach(m=>{
+      const d=Number(m.date)||0,q=Number(m.qty||0),net=m.type==='in'?q:m.type==='out'?-q:m.type==='return'?q:0;
+      if(d>=from)netFromStart+=net;
+      if(d>=from&&d<=to){if(m.type==='in')inQty+=q;else if(m.type==='out')outQty+=q;else if(m.type==='return')retQty+=q}
+    });
+    const opening=Number(it.qty||0)-netFromStart;
+    const closing=opening+inQty-outQty+retQty;
+    return {it,opening,inQty,outQty,retQty,closing,actualVal:actual[it.id]??''};
+  }).sort((a,b)=>String(a.it.name).localeCompare(String(b.it.name),'ar'));
+  window._invRows=rows;
+  root.innerHTML=`<button class="secondary back no-print" onclick="setPage('capital')">← رجوع للرئيسية</button><h2>🧮 الجرد</h2>
+  <div class="panel no-print"><label>من يوم</label><input type="date" value="${esc(invFrom)}" onchange="invFrom=this.value;render()">
+  <label>إلى يوم</label><input type="date" value="${esc(invTo)}" onchange="invTo=this.value;render()">
+  <div class="row" style="margin-top:10px"><button class="primary" onclick="window.print()">🖨️ طباعة / حفظ PDF</button><button class="secondary" onclick="saveInventoryFile()">💾 حفظ ملف</button></div></div>
+  <div class="panel"><div class="report-scroll"><table class="report-table"><thead><tr><th>الصنف</th><th>أول المدة</th><th>وارد</th><th>بيع</th><th>آخر المدة</th><th>الفعلي</th><th>الفرق</th></tr></thead><tbody>
+  ${rows.map((r,i)=>`<tr><td><b>${esc(r.it.name)}</b><br><small>${esc(r.it.code||'')} ${unitName(r.it.unit)}</small></td><td>${fmtQty(r.opening)}</td><td>${fmtQty(r.inQty)}</td><td>${fmtQty(r.outQty)}</td><td><b>${fmtQty(r.closing)}</b></td><td><input type="number" step="any" style="width:80px" value="${esc(r.actualVal)}" oninput="updateActual(this,'${r.it.id}',${r.closing})"></td><td id="diff-${i}">${r.actualVal===''?'':fmtQty(Number(r.actualVal)-r.closing)}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center">لا توجد أصناف</td></tr>'}
+  </tbody></table></div>
+  <small class="note">اكتب الكمية الفعلية اللي عدّيتها في المحل، والفرق هيظهر لوحده: بالسالب يعني ناقص، وبالموجب يعني زيادة.</small></div>`;
  }
  if(page==='lowstock'){
   const low=lowStockItems();
@@ -281,23 +307,12 @@ function render(){
   const salesDebt=sum(sales,m=>m.debtAmount??Math.max(0,moveTotal(m)-Number(m.paid??moveTotal(m)))), purchaseDebt=sum(purchases,m=>m.debtAmount??Math.max(0,moveTotal(m)-Number(m.paid??moveTotal(m))));
   const qtyLabel=arr=>{const pieces=sum(arr.filter(m=>(m.unit||'piece')==='piece'),m=>m.qty), kilos=sum(arr.filter(m=>m.unit==='kg'),m=>m.qty), meters=sum(arr.filter(m=>m.unit==='m'),m=>m.qty);return `عدد: ${pieces} · كيلو: ${kilos.toLocaleString('en-US',{maximumFractionDigits:3})} · متر: ${meters.toLocaleString('en-US',{maximumFractionDigits:3})}`};
   const dateText=v=>v?new Date(v).toLocaleString('ar-EG'):'—';
-
-  const invMap={};
-  db.moves.filter(m=>{const d=Number(m.date)||0;return d>=from&&d<=to}).forEach(m=>{
-    const key=m.itemId||m.code||m.name;
-    if(!invMap[key]){const it=db.items.find(x=>x.id===m.itemId)||db.items.find(x=>x.code&&x.code===m.code)||{};invMap[key]={name:m.name||it.name||'—',code:m.code||it.code||'—',unit:m.unit||it.unit||'piece',inQty:0,outQty:0,retQty:0,stock:Number(it.qty||0),value:Number(it.stockValue??((it.qty||0)*(it.buy||0)))}}
-    const r=invMap[key],q=Number(m.qty||0);
-    if(m.type==='in')r.inQty+=q;else if(m.type==='out')r.outQty+=q;else if(m.type==='return')r.retQty+=q;
-  });
-  const invRows=Object.values(invMap).filter(r=>!q||String(r.name).toLowerCase().includes(q)||String(r.code).toLowerCase().includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
-  const fmtQty=v=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:3});
   root.innerHTML=`<button class="secondary back no-print" onclick="setPage('inventory')">← رجوع لإجمالي البضائع</button><h2>تقارير حركة البضائع</h2>
   <div class="panel no-print"><b>تحديد فترة التقرير والبحث</b><div class="row"><div><label>من تاريخ</label><input id="reportFrom" type="date" value="${esc(reportFrom)}"></div><div><label>إلى تاريخ</label><input id="reportTo" type="date" value="${esc(reportTo)}"></div></div>
   <label>نوع العملية</label><select id="reportType"><option value="all" ${reportType==='all'?'selected':''}>كل العمليات</option><option value="out" ${reportType==='out'?'selected':''}>بيع فقط</option><option value="in" ${reportType==='in'?'selected':''}>شراء / وارد فقط</option><option value="return" ${reportType==='return'?'selected':''}>مرتجعات فقط</option></select>
   <label>بحث باسم الصنف أو الكود أو العميل / المورد</label><input id="reportQuery" value="${esc(reportQuery)}" placeholder="اكتب اسم الصنف أو الكود أو الاسم">
-  <button class="primary" onclick="applyReportFilters()">عرض التقرير</button><button class="secondary" onclick="resetReportFilters()">عرض كل الحركات</button><button class="secondary" onclick="priceReportOpen=!priceReportOpen;render()">${priceReportOpen?'إخفاء':'عرض'} تقرير تغيّر أسعار الشراء</button><button class="secondary" onclick="inventoryReportOpen=!inventoryReportOpen;render()">${inventoryReportOpen?'إخفاء':'عرض'} الجرد السريع</button><button class="secondary" onclick="window.print()">طباعة التقرير / حفظ PDF</button></div>
+  <button class="primary" onclick="applyReportFilters()">عرض التقرير</button><button class="secondary" onclick="resetReportFilters()">عرض كل الحركات</button><button class="secondary" onclick="priceReportOpen=!priceReportOpen;render()">${priceReportOpen?'إخفاء':'عرض'} تقرير تغيّر أسعار الشراء</button><button class="secondary" onclick="window.print()">طباعة التقرير / حفظ PDF</button></div>
   ${priceReportOpen?`<section class="panel"><h3>تقرير تغيّر أسعار الشراء</h3><small class="note">يعرض كل تغيير مسجل في سعر الشراء، مع السعر القديم والجديد وتاريخ التغيير.</small><div class="report-scroll"><table class="report-table"><thead><tr><th>التاريخ والوقت</th><th>الصنف / الكود</th><th>السعر السابق</th><th>السعر الجديد</th><th>سبب التغيير</th></tr></thead><tbody>${db.priceHistory.filter(h=>{const d=Number(h.date)||0;const q=reportQuery.trim().toLowerCase();return d>=from&&d<=to&&(!q||String(h.name||'').toLowerCase().includes(q)||String(h.code||'').toLowerCase().includes(q))}).sort((a,b)=>Number(b.date)-Number(a.date)).map(h=>`<tr><td>${dateText(h.date)}</td><td>${esc(h.name||'—')}<br>${esc(h.code||'—')}</td><td>${money(h.oldPrice)}</td><td>${money(h.newPrice)}</td><td>${esc(h.reason||'تعديل سعر الشراء')}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center">لا توجد تغييرات أسعار مسجلة في الفترة المحددة</td></tr>'}</tbody></table></div></section>`:''}
-${inventoryReportOpen?`<section class="panel"><h3>📋 جرد سريع</h3><small class="note">حركة كل صنف في الفترة من ${esc(reportFrom||'بداية السجل')} إلى ${esc(reportTo||'حتى اليوم')}، والرصيد الحالي وقيمته. عدد الأصناف اللي اتحركت: ${invRows.length}</small><div class="report-scroll"><table class="report-table"><thead><tr><th>الصنف / الكود</th><th>وارد</th><th>مباع</th><th>مرتجع</th><th>صافي الحركة</th><th>الرصيد الحالي</th><th>قيمة الرصيد</th></tr></thead><tbody>${invRows.map(r=>`<tr><td>${esc(r.name)}<br>${esc(r.code)}</td><td>${fmtQty(r.inQty)} ${unitName(r.unit)}</td><td>${fmtQty(r.outQty)} ${unitName(r.unit)}</td><td>${fmtQty(r.retQty)} ${unitName(r.unit)}</td><td>${fmtQty(r.inQty-r.outQty+r.retQty)} ${unitName(r.unit)}</td><td><b>${fmtQty(r.stock)} ${unitName(r.unit)}</b></td><td>${money(r.value)}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center">لا توجد حركة بضائع في الفترة المحددة</td></tr>'}</tbody></table></div><p class="muted">إجمالي قيمة رصيد الأصناف دي: <b>${money(invRows.reduce((a,r)=>a+Number(r.value||0),0))}</b></p><button class="secondary no-print" onclick="window.print()">طباعة الجرد / حفظ PDF</button></section>`:''}
   <div class="grid"><div class="card"><small class="muted">إجمالي المبيعات</small><div class="stat">${money(salesTotal)}</div><small>عدد العمليات: ${sales.length}</small></div><div class="card"><small class="muted">إجمالي المرتجعات</small><div class="stat">${money(sum(returns,moveTotal))}</div><small>عدد العمليات: ${returns.length}</small></div><div class="card"><small class="muted">إجمالي المشتريات</small><div class="stat">${money(purchaseTotal)}</div><small>عدد العمليات: ${purchases.length}</small></div><div class="card"><small class="muted">إجمالي الكمية المباعة</small><div class="stat" style="font-size:17px">${esc(qtyLabel(sales))}</div></div><div class="card"><small class="muted">إجمالي الكمية الواردة</small><div class="stat" style="font-size:17px">${esc(qtyLabel(purchases))}</div></div><div class="card"><small class="muted">المقبوض من المبيعات</small><div class="stat">${money(salesPaid)}</div></div><div class="card"><small class="muted">المدفوع للمشتريات</small><div class="stat">${money(purchasePaid)}</div></div><div class="card"><small class="muted">ديون العملاء الناتجة</small><div class="stat">${money(salesDebt)}</div></div><div class="card"><small class="muted">ديون الموردين الناتجة</small><div class="stat">${money(purchaseDebt)}</div></div></div>
   <p class="muted">الفترة: ${esc(reportFrom||'بداية السجل')} إلى ${esc(reportTo||'حتى اليوم')} · عدد الحركات: ${rows.length}</p>
   <div class="report-scroll"><table class="report-table"><thead><tr><th>التاريخ والوقت</th><th>العملية</th><th>الصنف / الكود</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>مدفوع</th><th>متبقي</th><th>العميل / المورد</th><th>عملها</th></tr></thead><tbody>
@@ -435,8 +450,25 @@ function whatsDebt(id){var d=db.debts.find(function(x){return x.id===id});if(!d)
 function lowStockAlert(){try{var low=lowStockItems();if(low.length&&!sessionStorage.getItem('lowAlertShown')){sessionStorage.setItem('lowAlertShown','1');alert('⚠️ تنبيه مخزون\nفيه '+low.length+' صنف قرب يخلص:\n'+low.slice(0,10).map(function(it){return '- '+it.name+' (الموجود '+it.qty+')'}).join('\n'))}}catch(e){}}
 setTimeout(lowStockAlert,2500);
 </script>
-<!--separate-moves-->
-<script>
+<!--separate-moves--><script>
+
+function updateActual(input,id,closing){
+ let actual={};try{actual=JSON.parse(localStorage.getItem('actualCounts')||'{}')}catch(e){}
+ if(input.value==='')delete actual[id];else actual[id]=input.value;
+ localStorage.setItem('actualCounts',JSON.stringify(actual));
+ const cell=input.closest('tr').lastElementChild;
+ cell.textContent=input.value===''?'':(Number(input.value)-closing).toLocaleString('en-US',{maximumFractionDigits:3});
+ cell.style.color=input.value===''?'':(Number(input.value)-closing<0?'#b42318':Number(input.value)-closing>0?'#237454':'');
+}
+function saveInventoryFile(){
+ const rows=window._invRows||[];
+ let actual={};try{actual=JSON.parse(localStorage.getItem('actualCounts')||'{}')}catch(e){}
+ const lines=[['الصنف','الكود','الوحدة','أول المدة','وارد','بيع','آخر المدة','الفعلي','الفرق']];
+ rows.forEach(r=>{const a=actual[r.it.id]??'';lines.push([r.it.name,r.it.code||'',unitName(r.it.unit),r.opening,r.inQty,r.outQty,r.closing,a,a===''?'':Number(a)-r.closing])});
+ const csv='\ufeff'+lines.map(l=>l.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='جرد-'+invFrom+'-'+invTo+'.csv';a.click();URL.revokeObjectURL(a.href);
+}
+
 function setCurrentUser(name,role){localStorage.setItem('currentUserName',name);localStorage.setItem('currentUserRole',role);var e=document.getElementById('currentUserBadge');if(e)e.textContent='👤 '+name}
 function currentUserName(){return localStorage.getItem('currentUserName')||'المدير'}
 function isManager(){return (localStorage.getItem('currentUserRole')||'manager')==='manager'}
